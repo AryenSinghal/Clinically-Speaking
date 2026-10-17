@@ -1,6 +1,6 @@
-# EPRO Automation
+# Clinically Speaking
 
-AI-assisted clinical study operations in one app: turn a protocol PDF into an EDC and visit timeline, recruit participants with an AI voice agent, and run scheduled follow-up surveys by phone. Every extracted answer links to the exact audio and quote that supports it, and risky calls land in a human escalation queue.
+An AI assistant for clinical research coordinators, that sets up the study, makes the calls and turns every conversation into traceable data, so they can enroll faster and trust the numbers.
 
 > Hackathon prototype. All data is synthetic. Not for real patients.
 
