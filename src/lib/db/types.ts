@@ -48,6 +48,8 @@ export type FieldValue = {
   review_status: "pending" | "confirmed" | "corrected";
 };
 
+export type ExtractedField = Omit<FieldValue, "id" | "review_status">;
+
 // Insert = required cols only for those without defaults; keep loose for hackathon speed.
 type Tbl<R, Req extends keyof R> = {
   Row: R;
@@ -69,7 +71,9 @@ export type Database = {
       field_value: Tbl<FieldValue, "call_id" | "field_id">;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      upsert_extracted_fields: { Args: { p_rows: ExtractedField[] }; Returns: number };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };
