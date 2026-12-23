@@ -1,7 +1,7 @@
 import { db } from "@/lib/db/server";
 import { generateJSON } from "@/lib/gemini";
 import { ExtractionResult } from "@/lib/schemas";
-import type { Call, FormField, Questionnaire, TranscriptEvent, FieldValue } from "@/lib/db/types";
+import type { Call, FormField, Questionnaire, TranscriptEvent, ExtractedField } from "@/lib/db/types";
 import { EXTRACTION_SYSTEM, buildExtractionPrompt } from "@/prompts/extract-from-transcript";
 import { locateQuote } from "./evidence";
 
@@ -76,18 +76,11 @@ export async function runExtraction(callId: string, opts: { force?: boolean } = 
     const byKey = new Map(fields.map((f) => [f.key, f]));
     const totalMsHint = call.started_at && call.ended_at ? Date.parse(call.ended_at) - Date.parse(call.started_at) : null;
 
-    // keep human-reviewed values
-    const { data: existing } = await sb.from("field_value").select("*").eq("call_id", callId);
-    const reviewed = new Set(((existing ?? []) as FieldValue[]).filter((r) => r.review_status !== "pending").map((r) => r.field_id));
-
     const seen = new Set<string>();
-    const rows: Array<{
-      call_id: string; field_id: string; value: string | null; evidence_quote: string | null;
-      evidence_start_ms: number | null; evidence_end_ms: number | null; confidence: number | null; review_status: "pending";
-    }> = [];
+    const rows: ExtractedField[] = [];
     for (const f of result.fields) {
       const field = byKey.get(f.field_key);
-      if (!field || seen.has(field.id) || reviewed.has(field.id)) continue;
+      if (!field || seen.has(field.id)) continue;
       seen.add(field.id);
       const quote = f.value === null ? null : f.evidence_quote;
       const loc = locateQuote(quote, events, totalMsHint, f.evidence_turn);
@@ -99,12 +92,13 @@ export async function runExtraction(callId: string, opts: { force?: boolean } = 
         evidence_start_ms: loc.startMs,
         evidence_end_ms: loc.endMs,
         confidence: Number.isFinite(f.confidence) ? Math.min(1, Math.max(0, f.confidence)) : null,
-        review_status: "pending",
       });
     }
+    let written = 0;
     if (rows.length) {
-      const { error } = await sb.from("field_value").upsert(rows, { onConflict: "call_id,field_id" });
+      const { data, error } = await sb.rpc("upsert_extracted_fields", { p_rows: rows });
       if (error) throw new Error(`field_value upsert failed: ${error.message}`);
+      written = data;
     }
 
     await sb.from("call").update({
@@ -130,7 +124,7 @@ export async function runExtraction(callId: string, opts: { force?: boolean } = 
         }
       }
     }
-    return { ok: true, flag: result.flag, fields: rows.length };
+    return { ok: true, flag: result.flag, fields: written };
   } catch (e) {
     await sb.from("call").update({ status: "ended" }).eq("id", callId).eq("status", "extracting");
     return { ok: false, error: e instanceof Error ? e.message : "Extraction failed" };

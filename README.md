@@ -61,7 +61,7 @@ Copy `.env.example` to `.env.local`.
 
 See [docs/SETUP.md](docs/SETUP.md) for the checklist. In short:
 
-1. Create a Supabase project. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `npx supabase db push` after `supabase link`).
+1. Create a Supabase project. Run all SQL files in `supabase/migrations/` in numeric order in the SQL editor (or `npx supabase db push` after `supabase link`).
 2. Fill `.env.local`.
 3. `npm install`, then `npm run seed` to load synthetic candidates.
 4. Buy or import a Vapi phone number, put its id in `VAPI_PHONE_NUMBER_ID`.
